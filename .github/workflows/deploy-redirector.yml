@@ -1,0 +1,63 @@
+name: Deploy redirector
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  COUNT: 12            # number of domains to rotate between
+  PREFIX: ""           # text before the number, e.g. "go"
+  SUFFIX: "velesta"    # text after the number
+  DOMAIN: ".example.com/"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate index.html
+        run: |
+          mkdir -p site
+          cat > site/index.html <<EOF
+          <script type="text/javascript">
+          function reDirect() {
+              var a = "${SUFFIX}";
+              var b = "";
+              var c = "${DOMAIN}";
+              var d = Math.ceil(Math.random() * ${COUNT});
+              var finalUrl = "https://${PREFIX}" + d + a + b + c;
+              window.location.href = finalUrl;
+          }
+          reDirect();
+          </script>
+          EOF
+          cat site/index.html
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
